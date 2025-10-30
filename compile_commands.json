@@ -1,0 +1,211 @@
+[
+  {
+    "arguments": [
+      "/usr/bin/g++",
+      "-std=c++11",
+      "-Iimgui/",
+      "-Iimgui//backends",
+      "-Iimplot/",
+      "-g",
+      "-Wall",
+      "-Wformat",
+      "-c",
+      "-o",
+      "build/main.o",
+      "main.cpp"
+    ],
+    "directory": "/home/alkali/Dev/imguiTesting/myDemo",
+    "file": "/home/alkali/Dev/imguiTesting/myDemo/main.cpp",
+    "output": "/home/alkali/Dev/imguiTesting/myDemo/build/main.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/g++",
+      "-std=c++11",
+      "-Iimgui/",
+      "-Iimgui//backends",
+      "-Iimplot/",
+      "-g",
+      "-Wall",
+      "-Wformat",
+      "-c",
+      "-o",
+      "build/imgui.o",
+      "imgui//imgui.cpp"
+    ],
+    "directory": "/home/alkali/Dev/imguiTesting/myDemo",
+    "file": "/home/alkali/Dev/imguiTesting/myDemo/imgui/imgui.cpp",
+    "output": "/home/alkali/Dev/imguiTesting/myDemo/build/imgui.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/g++",
+      "-std=c++11",
+      "-Iimgui/",
+      "-Iimgui//backends",
+      "-Iimplot/",
+      "-g",
+      "-Wall",
+      "-Wformat",
+      "-c",
+      "-o",
+      "build/imgui_demo.o",
+      "imgui//imgui_demo.cpp"
+    ],
+    "directory": "/home/alkali/Dev/imguiTesting/myDemo",
+    "file": "/home/alkali/Dev/imguiTesting/myDemo/imgui/imgui_demo.cpp",
+    "output": "/home/alkali/Dev/imguiTesting/myDemo/build/imgui_demo.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/g++",
+      "-std=c++11",
+      "-Iimgui/",
+      "-Iimgui//backends",
+      "-Iimplot/",
+      "-g",
+      "-Wall",
+      "-Wformat",
+      "-c",
+      "-o",
+      "build/imgui_draw.o",
+      "imgui//imgui_draw.cpp"
+    ],
+    "directory": "/home/alkali/Dev/imguiTesting/myDemo",
+    "file": "/home/alkali/Dev/imguiTesting/myDemo/imgui/imgui_draw.cpp",
+    "output": "/home/alkali/Dev/imguiTesting/myDemo/build/imgui_draw.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/g++",
+      "-std=c++11",
+      "-Iimgui/",
+      "-Iimgui//backends",
+      "-Iimplot/",
+      "-g",
+      "-Wall",
+      "-Wformat",
+      "-c",
+      "-o",
+      "build/imgui_tables.o",
+      "imgui//imgui_tables.cpp"
+    ],
+    "directory": "/home/alkali/Dev/imguiTesting/myDemo",
+    "file": "/home/alkali/Dev/imguiTesting/myDemo/imgui/imgui_tables.cpp",
+    "output": "/home/alkali/Dev/imguiTesting/myDemo/build/imgui_tables.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/g++",
+      "-std=c++11",
+      "-Iimgui/",
+      "-Iimgui//backends",
+      "-Iimplot/",
+      "-g",
+      "-Wall",
+      "-Wformat",
+      "-c",
+      "-o",
+      "build/imgui_widgets.o",
+      "imgui//imgui_widgets.cpp"
+    ],
+    "directory": "/home/alkali/Dev/imguiTesting/myDemo",
+    "file": "/home/alkali/Dev/imguiTesting/myDemo/imgui/imgui_widgets.cpp",
+    "output": "/home/alkali/Dev/imguiTesting/myDemo/build/imgui_widgets.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/g++",
+      "-std=c++11",
+      "-Iimgui/",
+      "-Iimgui//backends",
+      "-Iimplot/",
+      "-g",
+      "-Wall",
+      "-Wformat",
+      "-c",
+      "-o",
+      "build/imgui_impl_glfw.o",
+      "imgui//backends/imgui_impl_glfw.cpp"
+    ],
+    "directory": "/home/alkali/Dev/imguiTesting/myDemo",
+    "file": "/home/alkali/Dev/imguiTesting/myDemo/imgui/backends/imgui_impl_glfw.cpp",
+    "output": "/home/alkali/Dev/imguiTesting/myDemo/build/imgui_impl_glfw.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/g++",
+      "-std=c++11",
+      "-Iimgui/",
+      "-Iimgui//backends",
+      "-Iimplot/",
+      "-g",
+      "-Wall",
+      "-Wformat",
+      "-c",
+      "-o",
+      "build/imgui_impl_vulkan.o",
+      "imgui//backends/imgui_impl_vulkan.cpp"
+    ],
+    "directory": "/home/alkali/Dev/imguiTesting/myDemo",
+    "file": "/home/alkali/Dev/imguiTesting/myDemo/imgui/backends/imgui_impl_vulkan.cpp",
+    "output": "/home/alkali/Dev/imguiTesting/myDemo/build/imgui_impl_vulkan.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/g++",
+      "-std=c++11",
+      "-Iimgui/",
+      "-Iimgui//backends",
+      "-Iimplot/",
+      "-g",
+      "-Wall",
+      "-Wformat",
+      "-c",
+      "-o",
+      "build/implot.o",
+      "implot//implot.cpp"
+    ],
+    "directory": "/home/alkali/Dev/imguiTesting/myDemo",
+    "file": "/home/alkali/Dev/imguiTesting/myDemo/implot/implot.cpp",
+    "output": "/home/alkali/Dev/imguiTesting/myDemo/build/implot.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/g++",
+      "-std=c++11",
+      "-Iimgui/",
+      "-Iimgui//backends",
+      "-Iimplot/",
+      "-g",
+      "-Wall",
+      "-Wformat",
+      "-c",
+      "-o",
+      "build/implot_demo.o",
+      "implot//implot_demo.cpp"
+    ],
+    "directory": "/home/alkali/Dev/imguiTesting/myDemo",
+    "file": "/home/alkali/Dev/imguiTesting/myDemo/implot/implot_demo.cpp",
+    "output": "/home/alkali/Dev/imguiTesting/myDemo/build/implot_demo.o"
+  },
+  {
+    "arguments": [
+      "/usr/bin/g++",
+      "-std=c++11",
+      "-Iimgui/",
+      "-Iimgui//backends",
+      "-Iimplot/",
+      "-g",
+      "-Wall",
+      "-Wformat",
+      "-c",
+      "-o",
+      "build/implot_items.o",
+      "implot//implot_items.cpp"
+    ],
+    "directory": "/home/alkali/Dev/imguiTesting/myDemo",
+    "file": "/home/alkali/Dev/imguiTesting/myDemo/implot/implot_items.cpp",
+    "output": "/home/alkali/Dev/imguiTesting/myDemo/build/implot_items.o"
+  }
+]

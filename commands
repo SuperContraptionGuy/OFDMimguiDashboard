@@ -1,0 +1,3 @@
+to set up the test pipe for feeding info to the program, run
+    cat > testFifo
+then type stuff and hit enter while the program is running
