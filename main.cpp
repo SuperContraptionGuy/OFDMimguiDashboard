@@ -14,6 +14,7 @@
 // Read comments in imgui_impl_vulkan.h.
 
 #include "imgui.h"
+#include "imgui_internal.h"
 #include "imgui_impl_glfw.h"
 #include "imgui_impl_vulkan.h"
 #include "implot.h"
@@ -24,6 +25,8 @@
 #define GLFW_INCLUDE_NONE
 #define GLFW_INCLUDE_VULKAN
 #include <GLFW/glfw3.h>
+
+#include "OFDMplots.h"
 
 // Volk headers
 #ifdef IMGUI_IMPL_VULKAN_USE_VOLK
@@ -440,10 +443,14 @@ int main(int, char**)
     //IM_ASSERT(font != nullptr);
 
     // Our state
-    bool show_demo_window = true;
-    bool show_plot_demo_window = true;
+    bool show_demo_window = false;
+    bool show_plot_demo_window = false;
     bool show_another_window = false;
     ImVec4 clear_color = ImVec4(0.45f, 0.55f, 0.60f, 1.00f);
+
+    // my window state
+    windowState state;
+    setupWindow(&state, &show_demo_window, &show_plot_demo_window);
 
     // open the named pipe
     //FILE *pipe = fopen("testFifo", "r");
@@ -489,6 +496,7 @@ int main(int, char**)
             ImPlot::ShowDemoWindow(&show_plot_demo_window);
 
         // 2. Show a simple window that we create ourselves. We use a Begin/End pair to create a named window.
+        if(0)
         {
             static float f = 0.0f;
             static int counter = 0;
@@ -523,18 +531,7 @@ int main(int, char**)
         }
 
         // my turn.
-        {
-            char newLine[100];
-            int n = read(pipe, newLine, 100);
-            if(n > 0)
-                line = newLine;
-
-            ImGui::Begin("MY WINDOW NOW BITCH!");
-            ImGui::Text("welp. I guess I live here now.");
-            if(line != NULL)
-                ImGui::Text(line);
-            ImGui::End();
-        }
+        drawWindow(&state);
 
         // Rendering
         ImGui::Render();

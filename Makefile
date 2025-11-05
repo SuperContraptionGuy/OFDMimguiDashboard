@@ -15,21 +15,28 @@
 #CXX = clang++
 BUILD_DIR := build
 
-EXE = $(BUILD_DIR)/example_glfw_vulkan
+EXE = $(BUILD_DIR)/main
 IMGUI_DIR = imgui/
 IMPLOT_DIR = implot/
 SOURCES = main.cpp
+SOURCES += OFDMplots.cpp
 SOURCES += $(IMGUI_DIR)/imgui.cpp $(IMGUI_DIR)/imgui_demo.cpp $(IMGUI_DIR)/imgui_draw.cpp $(IMGUI_DIR)/imgui_tables.cpp $(IMGUI_DIR)/imgui_widgets.cpp
 SOURCES += $(IMGUI_DIR)/backends/imgui_impl_glfw.cpp $(IMGUI_DIR)/backends/imgui_impl_vulkan.cpp
 SOURCES += $(IMPLOT_DIR)/implot.cpp $(IMPLOT_DIR)/implot_demo.cpp $(IMPLOT_DIR)/implot_items.cpp
 OBJS = $(addprefix $(BUILD_DIR)/,$(addsuffix .o, $(basename $(notdir $(SOURCES)))))
+LIBS =
+
+EXE2 = $(BUILD_DIR)/sender
+SOURCES2 = sender.cpp
+OBJS2 = $(addprefix $(BUILD_DIR)/,$(addsuffix .o, $(basename $(notdir $(SOURCES2)))))
+LIBS2 = -lm
+
 #OBJS := $(addprefix $(BUILD_DIR)/,$(SRCS:.c=.o))
 UNAME_S := $(shell uname -s)
 LINUX_GL_LIBS = -lGL
 
 CXXFLAGS = -std=c++11 -I$(IMGUI_DIR) -I$(IMGUI_DIR)/backends -I$(IMPLOT_DIR)
 CXXFLAGS += -g -Wall -Wformat
-LIBS =
 
 ##---------------------------------------------------------------------
 ## BUILD FLAGS PER PLATFORM
@@ -80,11 +87,14 @@ $(BUILD_DIR)/%.o:$(IMPLOT_DIR)/%.cpp
 $(BUILD_DIR)/%.o:$(IMGUI_DIR)/backends/%.cpp
 	$(CXX) $(CXXFLAGS) -c -o $@ $<
 
-all: $(EXE)
+all: $(EXE) $(EXE2)
 	@echo Build complete for $(ECHO_MESSAGE)
 
 $(EXE): $(OBJS)
 	$(CXX) -o $@ $^ $(CXXFLAGS) $(LIBS)
+
+$(EXE2): $(OBJS2)
+	$(CXX) -o $@ $^ $(CXXFLAGS) $(LIBS2)
 
 $(BUILD_DIR):
 	@mkdir -p $@
