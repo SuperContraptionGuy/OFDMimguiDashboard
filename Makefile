@@ -35,6 +35,8 @@ LIBS2 = -lm
 UNAME_S := $(shell uname -s)
 LINUX_GL_LIBS = -lGL
 
+DEPFLAGS = -MT "$@" -MMD -MP -MF "$(BUILD_DIR)/$*.d"
+
 CXXFLAGS = -std=c++11 -I$(IMGUI_DIR) -I$(IMGUI_DIR)/backends -I$(IMPLOT_DIR)
 CXXFLAGS += -g -Wall -Wformat
 
@@ -76,7 +78,7 @@ endif
 ##---------------------------------------------------------------------
 
 $(BUILD_DIR)/%.o:%.cpp | $(BUILD_DIR)
-	$(CXX) $(CXXFLAGS) -c -o $@ $<
+	$(CXX) $(CXXFLAGS) $(DEPFLAGS) -c -o $@ $<
 
 $(BUILD_DIR)/%.o:$(IMGUI_DIR)/%.cpp
 	$(CXX) $(CXXFLAGS) -c -o $@ $<

@@ -39,11 +39,19 @@ void readPipe(windowState *state)
         state->debugData.pipeRead.buffer.byteBuffer = (unsigned char*)malloc(state->debugData.pipeRead.buffer.length_bytes);
         state->debugData.pipeRead.buffer.offset_bytes = 0;
 
-        state->debugData.waveformBuffer.length = 42000*0.1;
-        state->debugData.waveformBuffer.offset = 0;
-        state->debugData.waveformBuffer.buffer = (xy_t*)malloc(sizeof(xy_t) * state->debugData.waveformBuffer.length);
+        state->debugData.waveformBufferold.length = 192000*0.1;
+        state->debugData.waveformBufferold.offset = 0;
+        state->debugData.waveformBufferold.buffer = (xy_t*)malloc(sizeof(xy_t) * state->debugData.waveformBufferold.length);
 
-        state->debugData.xyBuffer.length = 42000*0.1;
+        state->debugData.rawWaveformBuffer.length = 192000*10;
+        state->debugData.rawWaveformBuffer.offset = 0;
+        state->debugData.rawWaveformBuffer.buffer = (double*)malloc(sizeof(double) * state->debugData.rawWaveformBuffer.length);
+
+        state->debugData.retimedWaveformBuffer.length = 44100*10;
+        state->debugData.retimedWaveformBuffer.offset = 0;
+        state->debugData.retimedWaveformBuffer.buffer = (double*)malloc(sizeof(double) * state->debugData.retimedWaveformBuffer.length);
+
+        state->debugData.xyBuffer.length = 44100/60;
         state->debugData.xyBuffer.offset = 0;
         state->debugData.xyBuffer.buffer = (xy_t*)malloc(sizeof(xy_t) * state->debugData.xyBuffer.length);
 
@@ -62,7 +70,7 @@ void readPipe(windowState *state)
             while(state->debugData.magicCounter < 10)   // if you found the magic byte, start reading a frame, otherwise keep reading available bytes
             {
                 received = read(state->pipe, &value, 1);
-                if(value == (unsigned char)100)
+                if(value == (unsigned char)170)
                     state->debugData.magicCounter++;
                 else if(received <= 0)
                     return; // if nothing is ready to read, then just exit
@@ -70,16 +78,16 @@ void readPipe(windowState *state)
                     state->debugData.magicCounter = 0;
 
             } // if you found the magic byte, start reading a frame, otherwise keep reading available bytes
-            // see if there are 9 more bytes that match to indicate frame start
             state->debugData.magicCounter = 0; // reset counter for next packet
 
+            received = read(state->pipe, state->debugData.pipeRead.buffer.byteBuffer, sizeof(state->debugData.pipeRead.buffer.header->length_bytes));
+
             unsigned int newSize;
-            received = read(state->pipe, state->debugData.pipeRead.buffer.byteBuffer, sizeof(newSize));
             newSize = state->debugData.pipeRead.buffer.header->length_bytes;
 
-            if(received > 0 && newSize >= sizeof(unsigned int)*2)
+            if(received > 0 && newSize >= sizeof(*state->debugData.pipeRead.buffer.header))
             {
-                if(received < sizeof(newSize))
+                if(received < sizeof(state->debugData.pipeRead.buffer.header->length_bytes))
                     printf("didn't recieve a whole length");
 
                 state->debugData.pipeRead.remainder = newSize - received;
@@ -103,27 +111,46 @@ void readPipe(windowState *state)
                 if(state->debugData.pipeRead.remainder <= 0)
                 {
                     // done recieving packet, now route it to correct data structure
-
-                    switch(state->debugData.pipeRead.buffer.header->type)
+                    // and unpack the received bytes
+                    unsigned char *start = (unsigned char*)&(((frameHeader_t*)state->debugData.pipeRead.buffer.byteBuffer)[1]);
+                    switch(state->debugData.pipeRead.buffer.header->receiver)
                     {
-                        case WAVEFORM_PLOT:
+                        case WAVEFORM_PLOT_OLD:
                             {
-                                unsigned char *start = (unsigned char*)&(((frameHeader_t*)state->debugData.pipeRead.buffer.byteBuffer)[1]);
                                 xy_packed_t *xyView = (xy_packed_t*)start;
-                                for(int i = 0; i < (state->debugData.pipeRead.buffer.length_bytes - sizeof(unsigned int) * 2) / sizeof(xy_packed_t); i++)
+                                for(int i = 0; i < (state->debugData.pipeRead.buffer.header->length_bytes - sizeof(*state->debugData.pipeRead.buffer.header)) / sizeof(xy_packed_t); i++)
                                 {
-                                    state->debugData.waveformBuffer.buffer[state->debugData.waveformBuffer.offset].x = fmod(xyView[i].x, 0.1);
+                                    state->debugData.waveformBufferold.buffer[state->debugData.waveformBufferold.offset].x = fmod(xyView[i].x, 0.1);
                                     //state->debugData.waveformBuffer.buffer[state->debugData.waveformBuffer.offset].x = xyView[i].x;
-                                    state->debugData.waveformBuffer.buffer[state->debugData.waveformBuffer.offset].y = xyView[i].y;
-                                    state->debugData.waveformBuffer.offset = (state->debugData.waveformBuffer.offset + 1) % state->debugData.waveformBuffer.length;
+                                    state->debugData.waveformBufferold.buffer[state->debugData.waveformBufferold.offset].y = xyView[i].y;
+                                    state->debugData.waveformBufferold.offset = (state->debugData.waveformBufferold.offset + 1) % state->debugData.waveformBufferold.length;
+                                }
+                                break;
+                            }
+                        case RAW_SAMPLES_PLOT:
+                            {
+                                double *doubleView = (double*)start;
+                                for(int i = 0; i < (state->debugData.pipeRead.buffer.header->length_bytes - sizeof(*state->debugData.pipeRead.buffer.header)) / sizeof(double); i++)
+                                {
+                                    state->debugData.rawWaveformBuffer.buffer[state->debugData.rawWaveformBuffer.offset] = doubleView[i];
+                                    state->debugData.rawWaveformBuffer.offset = (state->debugData.rawWaveformBuffer.offset + 1) % state->debugData.rawWaveformBuffer.length;
+                                }
+                                break;
+                            }
+                        case RETIMED_SAMPLES_PLOT:
+                            {
+                                double *doubleView = (double*)start;
+                                for(int i = 0; i < (state->debugData.pipeRead.buffer.header->length_bytes - sizeof(*state->debugData.pipeRead.buffer.header)) / sizeof(double); i++)
+                                {
+                                    state->debugData.retimedWaveformBuffer.buffer[state->debugData.retimedWaveformBuffer.offset] = doubleView[i];
+                                    state->debugData.retimedWaveformBuffer.offset = (state->debugData.retimedWaveformBuffer.offset + 1) % state->debugData.retimedWaveformBuffer.length;
                                 }
                                 break;
                             }
                         case XY_PLOT:
                             {
-                                unsigned char *start = (unsigned char*)&(((frameHeader_t*)state->debugData.pipeRead.buffer.byteBuffer)[1]);
                                 xy_packed_t *xyView = (xy_packed_t*)start;
-                                for(int i = 0; i < (state->debugData.pipeRead.buffer.length_bytes - sizeof(unsigned int) * 2) / sizeof(xy_packed_t); i++)
+                                for(int i = 0; i < (state->debugData.pipeRead.buffer.header->length_bytes - sizeof(*state->debugData.pipeRead.buffer.header)) / sizeof(xy_packed_t); i++)
                                 {
                                     state->debugData.xyBuffer.buffer[state->debugData.xyBuffer.offset].x = xyView[i].x;
                                     state->debugData.xyBuffer.buffer[state->debugData.xyBuffer.offset].y = xyView[i].y;
@@ -133,7 +160,7 @@ void readPipe(windowState *state)
                             }
                         default:
                             {
-                                printf("got somthin else: %d\n", state->debugData.pipeRead.buffer.header->type);
+                                printf("got somthin else: %d\n", state->debugData.pipeRead.buffer.header->receiver);
                                 break;
                             }
 
@@ -158,19 +185,35 @@ void waveformPlot(windowState *state)
         ImPlot::SetupAxisLimits(ImAxis_X1,0, 0.1);
         ImPlot::SetupAxisLimits(ImAxis_Y1,-4,4);
         ImPlot::PlotLine("samples",
-						 &state->debugData.waveformBuffer.buffer[0].x,
-						 &state->debugData.waveformBuffer.buffer[0].y,
-						 state->debugData.waveformBuffer.offset,
+						 &state->debugData.waveformBufferold.buffer[0].x,
+						 &state->debugData.waveformBufferold.buffer[0].y,
+						 state->debugData.waveformBufferold.offset,
 						 0,
 						 0,
-						 sizeof(xy_packed_t));
+						 sizeof(xy_t));
         ImPlot::PlotLine("samples",
-						 &state->debugData.waveformBuffer.buffer[state->debugData.waveformBuffer.offset].x,
-						 &state->debugData.waveformBuffer.buffer[state->debugData.waveformBuffer.offset].y,
-						 state->debugData.waveformBuffer.length - state->debugData.waveformBuffer.offset,
+						 &state->debugData.waveformBufferold.buffer[state->debugData.waveformBufferold.offset].x,
+						 &state->debugData.waveformBufferold.buffer[state->debugData.waveformBufferold.offset].y,
+						 state->debugData.waveformBufferold.length - state->debugData.waveformBufferold.offset,
 						 0,
 						 0,
-						 sizeof(xy_packed_t));
+						 sizeof(xy_t));
+        ImPlot::PlotLine("Raw Samples In",
+						 state->debugData.rawWaveformBuffer.buffer,
+						 state->debugData.rawWaveformBuffer.length,
+						 1./192000,
+						 0,
+						 flags,
+						 state->debugData.rawWaveformBuffer.offset,
+						 sizeof(double));
+        ImPlot::PlotLine("Retimed Samples In",
+						 state->debugData.retimedWaveformBuffer.buffer,
+						 state->debugData.retimedWaveformBuffer.length,
+						 1./44100,
+						 0,
+						 flags,
+						 state->debugData.retimedWaveformBuffer.offset,
+						 sizeof(double));
 
         ImPlot::EndPlot();
     }
@@ -241,7 +284,8 @@ void drawWindow(windowState *state)
 
 void setupWindow(windowState *state, bool *showDemo, bool *showPlotDemo)
 {
-    state->pipe = open("testFifo", O_RDONLY | O_NONBLOCK);
+    //state->pipe = open("testFifo", O_RDONLY | O_NONBLOCK);
+    state->pipe = open("../../OFDMoveraudio/data/testFifo", O_RDONLY | O_NONBLOCK);
     state->line = NULL;
 
     state->showWindow = true;
@@ -255,7 +299,8 @@ void resizeBuffer(buffer_t *buffer, unsigned int newSize)
 {
     unsigned char* newBuffer = (unsigned char*)malloc(newSize);
 
-    unsigned int oldIndex = buffer->offset_bytes;
+    //unsigned int oldIndex = buffer->offset_bytes;
+    unsigned int oldIndex = 0;
     unsigned int newIndex = 0;
     for( ; newIndex < buffer->length_bytes; newIndex++)
     {
@@ -266,5 +311,5 @@ void resizeBuffer(buffer_t *buffer, unsigned int newSize)
     free(buffer->byteBuffer);
     buffer->byteBuffer = newBuffer;
     buffer->length_bytes = newSize;
-    buffer->offset_bytes = newIndex;
+    //buffer->offset_bytes = newIndex;
 }

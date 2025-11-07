@@ -12,14 +12,16 @@ typedef struct
 
 enum
 {
-    WAVEFORM_PLOT,
+    WAVEFORM_PLOT_OLD,
+    RAW_SAMPLES_PLOT,
     XY_PLOT,
+    RETIMED_SAMPLES_PLOT,
 };
 
 typedef struct __attribute__((__packed__))
 {
     unsigned int length_bytes;  // length including two unsigned int
-    unsigned int type;
+    unsigned char receiver;
 } frameHeader_t;
 
 typedef struct
@@ -49,6 +51,25 @@ typedef struct
     xy_t *buffer;
 } buffer_xy_t;
 
+typedef struct __attribute__((__packed__))
+{
+    unsigned int index;
+    double sample;
+} waveform_packed_t;
+
+typedef struct
+{
+    unsigned int index;
+    double sample;
+} waveform_t;
+
+typedef struct
+{
+    unsigned int length;
+    unsigned int offset;
+    waveform_t *buffer;
+} buffer_waveform_t;
+
 typedef struct
 {
     buffer_t buffer;  // read buffer
@@ -62,8 +83,10 @@ typedef struct
     int magicCounter;
 
     // different end points
-    buffer_xy_t waveformBuffer;
+    buffer_xy_t waveformBufferold;
+    buffer_double_t rawWaveformBuffer;
     buffer_xy_t xyBuffer;
+    buffer_double_t retimedWaveformBuffer;
 
 } debugData_t;
 

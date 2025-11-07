@@ -9,12 +9,12 @@ struct
     unsigned int length;    // in array elements
     unsigned int size;      // in bytes, including frame header
     
-    unsigned int receiver;
+    unsigned char receiver;
     double *buffer;         // pointer for element access
     unsigned char *bytes;   // pointer for byte access
 
     double *buffer2;         // pointer for element access
-    unsigned int receiver2;
+    unsigned char receiver2;
     unsigned char *bytes2;   // pointer for byte access
 
 } debugData;
@@ -35,7 +35,7 @@ int main(int argc, char** argv)
     int fps = 60;
     int samplesPerFrame = sampleRate / fps;
     debugData.length = samplesPerFrame;
-    debugData.size = sizeof(double) * debugData.length * 2 + sizeof(unsigned int)*2;
+    debugData.size = sizeof(double) * debugData.length * 2 + sizeof(debugData.size) + sizeof(debugData.receiver);
     debugData.receiver = 0;
     debugData.buffer = (double*)malloc(debugData.size);
     debugData.bytes = (unsigned char*)debugData.buffer;
