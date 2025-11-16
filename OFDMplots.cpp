@@ -4,6 +4,7 @@
 #include <fcntl.h>          // open()
 #include <unistd.h>         // read()
 #include "OFDMplots.h"
+#include <bits/stdc++.h>
 
 void demos(windowState *state)
 {
@@ -43,23 +44,35 @@ void readPipe(windowState *state)
         state->debugData.waveformBufferold.offset = 0;
         state->debugData.waveformBufferold.buffer = (xy_t*)malloc(sizeof(xy_t) * state->debugData.waveformBufferold.length);
 
-        state->debugData.rawWaveformBuffer.length = 192000*10;
+        state->debugData.rawWaveformBuffer.length = 192000*1;
         state->debugData.rawWaveformBuffer.offset = 0;
-        state->debugData.rawWaveformBuffer.buffer = (double*)malloc(sizeof(double) * state->debugData.rawWaveformBuffer.length);
+        state->debugData.rawWaveformBuffer.buffer = (xy_t*)malloc(sizeof(xy_t) * state->debugData.rawWaveformBuffer.length);
 
-        state->debugData.retimedWaveformBuffer.length = 44100*10;
+        state->debugData.retimedWaveformBuffer.length = 44100*1;
         state->debugData.retimedWaveformBuffer.offset = 0;
-        state->debugData.retimedWaveformBuffer.buffer = (double*)malloc(sizeof(double) * state->debugData.retimedWaveformBuffer.length);
+        state->debugData.retimedWaveformBuffer.buffer = (xy_t*)malloc(sizeof(xy_t) * state->debugData.retimedWaveformBuffer.length);
 
         state->debugData.xyBuffer.length = 44100/60;
         state->debugData.xyBuffer.offset = 0;
         state->debugData.xyBuffer.buffer = (xy_t*)malloc(sizeof(xy_t) * state->debugData.xyBuffer.length);
 
+        state->debugData.iqBuffer.length = 300;
+        state->debugData.iqBuffer.channels = 1<<13;
+        state->debugData.iqBuffer.offset = 0;
+        state->debugData.iqBuffer.iqchBuffer = (iqch_t*)malloc(sizeof(iqch_t) * state->debugData.iqBuffer.channels * state->debugData.iqBuffer.length);
+
         state->debugData.magicCounter = 0;
+        state->debugData.readingPacket = 0;
 
         state->debugData.initialized = 1;
     }
     int received = 1;
+    // some debug statistics
+    static int failed_packets = 0;
+    static int partial_failed_packets = 0;
+    static int started_packets = 0;
+    static int succeeded_packets = 0;
+    static int total_bytes = 0;
     while(received > 0)
     {
         if(state->debugData.pipeRead.remainder <= 0)
@@ -67,28 +80,70 @@ void readPipe(windowState *state)
             // time to injest a new packet
             // search for the magic number to indicate start of frame
             unsigned char value;
-            while(state->debugData.magicCounter < 10)   // if you found the magic byte, start reading a frame, otherwise keep reading available bytes
+            // check for the preamble followed by the sync byte '0'
+            //while(state->debugData.magicCounter < 10 && (received = read(state->pipe, &value, 1)) == 1 && value != 0)   // if you found the magic byte, start reading a frame, otherwise keep reading available bytes
+            while(state->debugData.magicCounter < 10 && !state->debugData.readingPacket)   // if you found the magic byte, start reading a frame, otherwise keep reading available bytes
+            //while(state->debugData.magicCounter < 10)   // if you found the magic byte, start reading a frame, otherwise keep reading available bytes
             {
                 received = read(state->pipe, &value, 1);
+                if(received < 0)
+                {
+                    int no = errno;
+                    //printf("read error searching for preamble no %d: %s\n", no, strerror(no));
+                    return;
+                }
+                total_bytes += received;
+
+                if(received == 0)
+                    return; // if nothing is ready to read, then just exit
+
                 if(value == (unsigned char)170)
                     state->debugData.magicCounter++;
-                else if(received <= 0)
-                    return; // if nothing is ready to read, then just exit
                 else    // any other character received, reset the counter
+                {
+                    if(state->debugData.magicCounter > 0)
+                        partial_failed_packets++;
+                    else
+                        failed_packets++;
                     state->debugData.magicCounter = 0;
+                }
 
             } // if you found the magic byte, start reading a frame, otherwise keep reading available bytes
             state->debugData.magicCounter = 0; // reset counter for next packet
+            state->debugData.readingPacket = 1;
+            //received = read(state->pipe, &value, 1);
+            //total_bytes += received;
+            if(value != 0 && 0)
+                return;
+            started_packets++;
 
             received = read(state->pipe, state->debugData.pipeRead.buffer.byteBuffer, sizeof(state->debugData.pipeRead.buffer.header->length_bytes));
+            if(received < 0)
+            {
+                int no = errno;
+                //printf("read error reading length no %d: %s\n", no, strerror(no));
+                return;
+            }
+            total_bytes += received;
 
             unsigned int newSize;
             newSize = state->debugData.pipeRead.buffer.header->length_bytes;
 
             if(received > 0 && newSize >= sizeof(*state->debugData.pipeRead.buffer.header))
             {
+                // check if we didn't receive a whole 4 bytes to define the size of the packet
                 if(received < sizeof(state->debugData.pipeRead.buffer.header->length_bytes))
-                    printf("didn't recieve a whole length");
+                {
+                    printf("didn't recieve a whole length\n");
+                    return;
+                }
+
+                // check for packet too big (prob a spurious magic byte sequence that should be ignored
+                if(newSize > 1000000)
+                {
+                    printf("probably packet too big, skipping this one\n");
+                    return;
+                }
 
                 state->debugData.pipeRead.remainder = newSize - received;
 
@@ -103,6 +158,13 @@ void readPipe(windowState *state)
         {
             // continue recieving an in progress packet
             received = read(state->pipe, &state->debugData.pipeRead.buffer.byteBuffer[state->debugData.pipeRead.buffer.offset_bytes], state->debugData.pipeRead.remainder);
+            if(received < 0)
+            {
+                int no = errno;
+                //printf("read error mid packet no %d: %s\n", no, strerror(no));
+                return;
+            }
+            total_bytes += received;
             if(received > 0)
             {
                 state->debugData.pipeRead.buffer.offset_bytes += received;
@@ -110,51 +172,74 @@ void readPipe(windowState *state)
 
                 if(state->debugData.pipeRead.remainder <= 0)
                 {
+                    succeeded_packets++;
+                    state->debugData.readingPacket = 0;
                     // done recieving packet, now route it to correct data structure
                     // and unpack the received bytes
                     unsigned char *start = (unsigned char*)&(((frameHeader_t*)state->debugData.pipeRead.buffer.byteBuffer)[1]);
+                    xy_packed_t *xyView = (xy_packed_t*)start;
+                    iqch_packed_t *iqchView = (iqch_packed_t*)start;
+                    double *doubleView = (double*)start;
                     switch(state->debugData.pipeRead.buffer.header->receiver)
                     {
-                        case WAVEFORM_PLOT_OLD:
-                            {
-                                xy_packed_t *xyView = (xy_packed_t*)start;
-                                for(int i = 0; i < (state->debugData.pipeRead.buffer.header->length_bytes - sizeof(*state->debugData.pipeRead.buffer.header)) / sizeof(xy_packed_t); i++)
-                                {
-                                    state->debugData.waveformBufferold.buffer[state->debugData.waveformBufferold.offset].x = fmod(xyView[i].x, 0.1);
-                                    //state->debugData.waveformBuffer.buffer[state->debugData.waveformBuffer.offset].x = xyView[i].x;
-                                    state->debugData.waveformBufferold.buffer[state->debugData.waveformBufferold.offset].y = xyView[i].y;
-                                    state->debugData.waveformBufferold.offset = (state->debugData.waveformBufferold.offset + 1) % state->debugData.waveformBufferold.length;
-                                }
-                                break;
-                            }
                         case RAW_SAMPLES_PLOT:
                             {
-                                double *doubleView = (double*)start;
-                                for(int i = 0; i < (state->debugData.pipeRead.buffer.header->length_bytes - sizeof(*state->debugData.pipeRead.buffer.header)) / sizeof(double); i++)
+                                for(int i = 0; i < (state->debugData.pipeRead.buffer.header->length_bytes - sizeof(*state->debugData.pipeRead.buffer.header)) / sizeof(xy_packed_t); i++)
                                 {
-                                    state->debugData.rawWaveformBuffer.buffer[state->debugData.rawWaveformBuffer.offset] = doubleView[i];
+                                    //state->debugData.rawWaveformBuffer.buffer[state->debugData.rawWaveformBuffer.offset].x = xyView[i].x;
+                                    state->debugData.rawWaveformBuffer.buffer[state->debugData.rawWaveformBuffer.offset].x = fmod(xyView[i].x, 1);
+                                    state->debugData.rawWaveformBuffer.buffer[state->debugData.rawWaveformBuffer.offset].y = xyView[i].y;
                                     state->debugData.rawWaveformBuffer.offset = (state->debugData.rawWaveformBuffer.offset + 1) % state->debugData.rawWaveformBuffer.length;
                                 }
                                 break;
                             }
                         case RETIMED_SAMPLES_PLOT:
                             {
-                                double *doubleView = (double*)start;
-                                for(int i = 0; i < (state->debugData.pipeRead.buffer.header->length_bytes - sizeof(*state->debugData.pipeRead.buffer.header)) / sizeof(double); i++)
+                                for(int i = 0; i < (state->debugData.pipeRead.buffer.header->length_bytes - sizeof(*state->debugData.pipeRead.buffer.header)) / sizeof(xy_packed_t); i++)
                                 {
-                                    state->debugData.retimedWaveformBuffer.buffer[state->debugData.retimedWaveformBuffer.offset] = doubleView[i];
+                                    //state->debugData.retimedWaveformBuffer.buffer[state->debugData.retimedWaveformBuffer.offset].x = xyView[i].x;
+                                    state->debugData.retimedWaveformBuffer.buffer[state->debugData.retimedWaveformBuffer.offset].x = fmod(xyView[i].x, 1);
+                                    state->debugData.retimedWaveformBuffer.buffer[state->debugData.retimedWaveformBuffer.offset].y = xyView[i].y;
                                     state->debugData.retimedWaveformBuffer.offset = (state->debugData.retimedWaveformBuffer.offset + 1) % state->debugData.retimedWaveformBuffer.length;
                                 }
                                 break;
                             }
                         case XY_PLOT:
                             {
-                                xy_packed_t *xyView = (xy_packed_t*)start;
                                 for(int i = 0; i < (state->debugData.pipeRead.buffer.header->length_bytes - sizeof(*state->debugData.pipeRead.buffer.header)) / sizeof(xy_packed_t); i++)
                                 {
                                     state->debugData.xyBuffer.buffer[state->debugData.xyBuffer.offset].x = xyView[i].x;
                                     state->debugData.xyBuffer.buffer[state->debugData.xyBuffer.offset].y = xyView[i].y;
                                     state->debugData.xyBuffer.offset = (state->debugData.xyBuffer.offset + 1) % state->debugData.xyBuffer.length;
+                                }
+                                break;
+                            }
+                        case IQCH_PLOT:
+                            {
+                                for(int i = 0; i < (state->debugData.pipeRead.buffer.header->length_bytes - sizeof(*state->debugData.pipeRead.buffer.header)) / sizeof(iqch_packed_t); i++)
+                                //for(int channel = 0; channel < state->debugData.iqBuffer.channels; channel++)
+                                {
+                                    //state->debugData.iqBuffer.buffer[state->debugData.iqBuffer.offset].x = xyView[i].x;
+                                    unsigned int channel = iqchView[i].channel;
+                                    if(channel < state->debugData.iqBuffer.channels)
+                                    {
+                                        state->debugData.iqBuffer.iqchBuffer[channel*state->debugData.iqBuffer.length + state->debugData.iqBuffer.offset].channel = channel;
+                                        state->debugData.iqBuffer.iqchBuffer[channel*state->debugData.iqBuffer.length + state->debugData.iqBuffer.offset].i = iqchView[channel].i;
+                                        state->debugData.iqBuffer.iqchBuffer[channel*state->debugData.iqBuffer.length + state->debugData.iqBuffer.offset].q = iqchView[channel].q;
+                                    } else
+                                        printf("received more channels than expected.");
+                                }
+                                state->debugData.iqBuffer.offset = (state->debugData.iqBuffer.offset + 1) % state->debugData.iqBuffer.length;
+                                break;
+                            }
+                        case WAVEFORM_PLOT_OLD:
+                            {
+                                for(int i = 0; i < (state->debugData.pipeRead.buffer.header->length_bytes - sizeof(*state->debugData.pipeRead.buffer.header)) / sizeof(xy_packed_t); i++)
+                                {
+                                    state->debugData.waveformBufferold.buffer[state->debugData.waveformBufferold.offset].x = fmod(xyView[i].x, 0.1);
+                                    //state->debugData.waveformBuffer.buffer[state->debugData.waveformBuffer.offset].x = xyView[i].x;
+                                    state->debugData.waveformBufferold.buffer[state->debugData.waveformBufferold.offset].y = xyView[i].y;
+                                    state->debugData.waveformBufferold.offset = (state->debugData.waveformBufferold.offset + 1) % state->debugData.waveformBufferold.length;
                                 }
                                 break;
                             }
@@ -177,50 +262,59 @@ void waveformPlot(windowState *state)
     // check the input for stuff, only if we are on the waveform tab
     readPipe(state);
 
-    if (ImPlot::BeginPlot("Waveform", ImVec2(-1,0)))
+    if (ImPlot::BeginPlot("Waveform", ImVec2(ImGui::GetContentRegionAvail().x,ImGui::GetContentRegionAvail().y / 4)))
     {
         ImPlotAxisFlags_ flags = ImPlotAxisFlags_None;
         // plot
         ImPlot::SetupAxes("time (s)", "amplitude", flags, flags);
         ImPlot::SetupAxisLimits(ImAxis_X1,0, 0.1);
         ImPlot::SetupAxisLimits(ImAxis_Y1,-4,4);
-        ImPlot::PlotLine("samples",
+        /*
+        ImPlot::PlotLine("old",
 						 &state->debugData.waveformBufferold.buffer[0].x,
 						 &state->debugData.waveformBufferold.buffer[0].y,
 						 state->debugData.waveformBufferold.offset,
 						 0,
 						 0,
 						 sizeof(xy_t));
-        ImPlot::PlotLine("samples",
+        ImPlot::PlotLine("old",
 						 &state->debugData.waveformBufferold.buffer[state->debugData.waveformBufferold.offset].x,
 						 &state->debugData.waveformBufferold.buffer[state->debugData.waveformBufferold.offset].y,
 						 state->debugData.waveformBufferold.length - state->debugData.waveformBufferold.offset,
 						 0,
 						 0,
 						 sizeof(xy_t));
-        ImPlot::PlotLine("Raw Samples In",
-						 state->debugData.rawWaveformBuffer.buffer,
+        */
+        ImPlot::PlotLine("Raw Samples",
+						 &state->debugData.rawWaveformBuffer.buffer[0].x,
+						 &state->debugData.rawWaveformBuffer.buffer[0].y,
 						 state->debugData.rawWaveformBuffer.length,
-						 1./192000,
-						 0,
 						 flags,
 						 state->debugData.rawWaveformBuffer.offset,
-						 sizeof(double));
-        ImPlot::PlotLine("Retimed Samples In",
-						 state->debugData.retimedWaveformBuffer.buffer,
+						 sizeof(state->debugData.rawWaveformBuffer.buffer[0]));
+        ImPlot::PlotLine("Retimed Samples",
+						 &state->debugData.retimedWaveformBuffer.buffer[0].x,
+						 &state->debugData.retimedWaveformBuffer.buffer[0].y,
 						 state->debugData.retimedWaveformBuffer.length,
-						 1./44100,
-						 0,
 						 flags,
 						 state->debugData.retimedWaveformBuffer.offset,
-						 sizeof(double));
+						 sizeof(state->debugData.retimedWaveformBuffer.buffer[0]));
 
         ImPlot::EndPlot();
     }
-    if (ImPlot::BeginPlot("XY plot", ImVec2(800, 800)))
+
+    ImVec2 avail = ImGui::GetContentRegionAvail();
+    float lineHeight = ImGui::GetFrameHeightWithSpacing();
+    float size = std::min(avail.x, avail.y - lineHeight);
+
+    int totalSteps = 1<<13;
+    static int compositeChannelNumber = 1;
+
+    if (ImPlot::BeginPlot("XY plot", ImVec2(size, size)))
     {
         ImPlotAxisFlags_ flags = ImPlotAxisFlags_None;
         // plot
+        /*
         ImPlot::PlotScatter("##Data 1",
                 &state->debugData.xyBuffer.buffer[0].x,
                 &state->debugData.xyBuffer.buffer[0].y,
@@ -228,12 +322,24 @@ void waveformPlot(windowState *state)
                 0,
                 0,
                 sizeof(xy_t));
+        */
+        ImPlot::PlotScatter("##Data2",
+                &state->debugData.iqBuffer.iqchBuffer[compositeChannelNumber*state->debugData.iqBuffer.length].i,
+                &state->debugData.iqBuffer.iqchBuffer[compositeChannelNumber*state->debugData.iqBuffer.length].q,
+                state->debugData.iqBuffer.length,
+                0,
+                0,
+                sizeof(iqch_t));
         ImPlot::PushStyleVar(ImPlotStyleVar_FillAlpha, 0.25f);
         ImPlot::SetNextMarkerStyle(ImPlotMarker_Square, 6, ImPlot::GetColormapColor(1), IMPLOT_AUTO, ImPlot::GetColormapColor(1));
         //ImPlot::PlotScatter("Data 2", xs2, ys2, 50);
         ImPlot::PopStyleVar();
         ImPlot::EndPlot();
     }
+
+    ImGui::SetNextItemWidth(size);
+    ImGui::DragInt("##Channel Number", &compositeChannelNumber, 1, 0, totalSteps - 1, "Channel Number: %d", ImGuiSliderFlags_AlwaysClamp);
+
 }
 
 
@@ -312,4 +418,22 @@ void resizeBuffer(buffer_t *buffer, unsigned int newSize)
     buffer->byteBuffer = newBuffer;
     buffer->length_bytes = newSize;
     //buffer->offset_bytes = newIndex;
+}
+
+// resize the history length of the buffer, keeping other properties
+void resizeIQBuffer(iqch_buffer_t *buffer, unsigned int newSize)
+{
+    //xy_t (*newBuffer)[buffer->channels] = (xy_t*[])malloc(sizeof(xy_t) * buffer->channels * newSize);
+    iqch_t *newBuffer = (iqch_t*)malloc(sizeof(iqch_t) * buffer->channels * newSize);
+
+    for(int channel = 0; channel < buffer->channels; channel++)
+    {
+        for(int symbolIndex = 0; symbolIndex < buffer->length; symbolIndex++)
+        {
+            // not done yet
+        }
+    }
+
+    buffer->iqchBuffer = newBuffer;
+    buffer->length = newSize;
 }

@@ -4,18 +4,33 @@ typedef struct __attribute__((__packed__))
     double y;
 } xy_packed_t;
 
+typedef struct __attribute__((__packed__))
+{
+    unsigned int channel;
+    double i;
+    double q;
+} iqch_packed_t;
+
 typedef struct
 {
     double x;
     double y;
 } xy_t;
 
+typedef struct
+{
+    unsigned int channel;
+    double i;
+    double q;
+} iqch_t;
+
 enum
 {
-    WAVEFORM_PLOT_OLD,
     RAW_SAMPLES_PLOT,
-    XY_PLOT,
     RETIMED_SAMPLES_PLOT,
+    XY_PLOT,
+    IQCH_PLOT,
+    WAVEFORM_PLOT_OLD,
 };
 
 typedef struct __attribute__((__packed__))
@@ -51,6 +66,15 @@ typedef struct
     xy_t *buffer;
 } buffer_xy_t;
 
+typedef struct
+{
+    unsigned int channels;  // length of first index
+    unsigned int length;    // length represents length of second index, historical depth
+    unsigned int offset;    // offset in history, along symbol index axis
+    //xy_t **iqchBuffer;   // doubly indexed, iqchBuffer[channel][symbol index]
+    iqch_t *iqchBuffer;   // indexed like iqchBuffer[channel*length + symbol index]
+} iqch_buffer_t;
+
 typedef struct __attribute__((__packed__))
 {
     unsigned int index;
@@ -80,13 +104,15 @@ typedef struct
 {
     int initialized;
     pipeRead_t pipeRead;
+    int readingPacket;
     int magicCounter;
 
     // different end points
-    buffer_xy_t waveformBufferold;
-    buffer_double_t rawWaveformBuffer;
+    buffer_xy_t rawWaveformBuffer;
+    buffer_xy_t retimedWaveformBuffer;
     buffer_xy_t xyBuffer;
-    buffer_double_t retimedWaveformBuffer;
+    iqch_buffer_t iqBuffer;
+    buffer_xy_t waveformBufferold;
 
 } debugData_t;
 

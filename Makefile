@@ -24,11 +24,13 @@ SOURCES += $(IMGUI_DIR)/imgui.cpp $(IMGUI_DIR)/imgui_demo.cpp $(IMGUI_DIR)/imgui
 SOURCES += $(IMGUI_DIR)/backends/imgui_impl_glfw.cpp $(IMGUI_DIR)/backends/imgui_impl_vulkan.cpp
 SOURCES += $(IMPLOT_DIR)/implot.cpp $(IMPLOT_DIR)/implot_demo.cpp $(IMPLOT_DIR)/implot_items.cpp
 OBJS = $(addprefix $(BUILD_DIR)/,$(addsuffix .o, $(basename $(notdir $(SOURCES)))))
+DEPS = $(addprefix $(BUILD_DIR)/,$(addsuffix .d, $(basename $(notdir $(SOURCES)))))
 LIBS =
 
 EXE2 = $(BUILD_DIR)/sender
 SOURCES2 = sender.cpp
 OBJS2 = $(addprefix $(BUILD_DIR)/,$(addsuffix .o, $(basename $(notdir $(SOURCES2)))))
+DEPS2 = $(addprefix $(BUILD_DIR)/,$(addsuffix .d, $(basename $(notdir $(SOURCES2)))))
 LIBS2 = -lm
 
 #OBJS := $(addprefix $(BUILD_DIR)/,$(SRCS:.c=.o))
@@ -81,22 +83,22 @@ $(BUILD_DIR)/%.o:%.cpp | $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) $(DEPFLAGS) -c -o $@ $<
 
 $(BUILD_DIR)/%.o:$(IMGUI_DIR)/%.cpp
-	$(CXX) $(CXXFLAGS) -c -o $@ $<
+	$(CXX) $(CXXFLAGS) $(DEPFLAGS) -c -o $@ $<
 
 $(BUILD_DIR)/%.o:$(IMPLOT_DIR)/%.cpp
-	$(CXX) $(CXXFLAGS) -c -o $@ $<
+	$(CXX) $(CXXFLAGS) $(DEPFLAGS) -c -o $@ $<
 
 $(BUILD_DIR)/%.o:$(IMGUI_DIR)/backends/%.cpp
-	$(CXX) $(CXXFLAGS) -c -o $@ $<
+	$(CXX) $(CXXFLAGS) $(DEPFLAGS) -c -o $@ $<
 
 all: $(EXE) $(EXE2)
 	@echo Build complete for $(ECHO_MESSAGE)
 
 $(EXE): $(OBJS)
-	$(CXX) -o $@ $^ $(CXXFLAGS) $(LIBS)
+	$(CXX) -o $@ $^ $(CXXFLAGS) $(LIBS) $(DEPFLAGS)
 
 $(EXE2): $(OBJS2)
-	$(CXX) -o $@ $^ $(CXXFLAGS) $(LIBS2)
+	$(CXX) -o $@ $^ $(CXXFLAGS) $(LIBS2) $(DEPFLAGS)
 
 $(BUILD_DIR):
 	@mkdir -p $@
@@ -104,3 +106,6 @@ $(BUILD_DIR):
 clean:
 	@rm -rf $(BUILD_DIR)
 	#@rm -f $(EXE) $(OBJS)
+
+-include $(DEPS)
+-include $(DEPS2)
