@@ -309,6 +309,7 @@ void waveformPlot(windowState *state)
 
     int totalSteps = 1<<13;
     static int compositeChannelNumber = 1;
+    static bool showAllChannels = 0;
 
     if (ImPlot::BeginPlot("XY plot", ImVec2(size, size)))
     {
@@ -323,22 +324,58 @@ void waveformPlot(windowState *state)
                 0,
                 sizeof(xy_t));
         */
-        ImPlot::PlotScatter("##Data2",
-                &state->debugData.iqBuffer.iqchBuffer[compositeChannelNumber*state->debugData.iqBuffer.length].i,
-                &state->debugData.iqBuffer.iqchBuffer[compositeChannelNumber*state->debugData.iqBuffer.length].q,
-                state->debugData.iqBuffer.length,
-                0,
-                0,
-                sizeof(iqch_t));
-        ImPlot::PushStyleVar(ImPlotStyleVar_FillAlpha, 0.25f);
-        ImPlot::SetNextMarkerStyle(ImPlotMarker_Square, 6, ImPlot::GetColormapColor(1), IMPLOT_AUTO, ImPlot::GetColormapColor(1));
-        //ImPlot::PlotScatter("Data 2", xs2, ys2, 50);
-        ImPlot::PopStyleVar();
+        //ImPlot::SetNextMarkerStyle(IMPLOT_AUTO, 1.0, IMPLOT_AUTO_COL, 0.5, IMPLOT_AUTO_COL);
+        //ImPlot::SetNextMarkerStyle(ImPlotMarker_Square, 6, ImPlot::GetColormapColor(1), IMPLOT_AUTO, ImPlot::GetColormapColor(1));
+        if(showAllChannels)
+        {
+            int offset = (state->debugData.iqBuffer.offset + state->debugData.iqBuffer.length - 1) % state->debugData.iqBuffer.length;
+            ImPlot::PushStyleVar(ImPlotStyleVar_FillAlpha, 0.1f);
+            ImPlot::PushStyleVar(ImPlotStyleVar_MarkerSize, 1.0f);
+            ImPlot::PushStyleVar(ImPlotStyleVar_MarkerWeight, 0.0f);
+            ImPlot::PlotScatter("##Data2",
+                    &state->debugData.iqBuffer.iqchBuffer[offset].i,
+                    &state->debugData.iqBuffer.iqchBuffer[offset].q,
+                    totalSteps,
+                    0,
+                    0,
+                    state->debugData.iqBuffer.length * sizeof(iqch_t));
+            ImPlot::PopStyleVar();
+            ImPlot::PopStyleVar();
+            ImPlot::PopStyleVar();
+
+        } else {
+            ImPlot::PushStyleVar(ImPlotStyleVar_FillAlpha, 0.25f);
+            ImPlot::PushStyleVar(ImPlotStyleVar_MarkerSize, 4.0f);
+            ImPlot::PushStyleVar(ImPlotStyleVar_MarkerWeight, 0.0f);
+            ImPlot::PlotScatter("##Data2",
+                    &state->debugData.iqBuffer.iqchBuffer[compositeChannelNumber*state->debugData.iqBuffer.length].i,
+                    &state->debugData.iqBuffer.iqchBuffer[compositeChannelNumber*state->debugData.iqBuffer.length].q,
+                    state->debugData.iqBuffer.length,
+                    0,
+                    0,
+                    sizeof(iqch_t));
+            ImPlot::PopStyleVar();
+            ImPlot::PopStyleVar();
+            ImPlot::PopStyleVar();
+        }
         ImPlot::EndPlot();
     }
 
     ImGui::SetNextItemWidth(size);
     ImGui::DragInt("##Channel Number", &compositeChannelNumber, 1, 0, totalSteps - 1, "Channel Number: %d", ImGuiSliderFlags_AlwaysClamp);
+    ImGui::Checkbox("Show All Channels", &showAllChannels);      // Edit bools storing our window open/close state
+    if(ImGui::Button("Clear"))
+    {
+        // clear scatter plot data
+        for(int k = 0; k < totalSteps; k++)
+        {
+            for(int i = 0; i < state->debugData.iqBuffer.length; i++)
+            {
+                state->debugData.iqBuffer.iqchBuffer[k * state->debugData.iqBuffer.length + i].i = 0;
+                state->debugData.iqBuffer.iqchBuffer[k * state->debugData.iqBuffer.length + i].q = 0;
+            }
+        }
+    }
 
 }
 
